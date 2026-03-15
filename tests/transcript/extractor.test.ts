@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+
+import { TranscriptExtractor } from '@transcript/extractor';
+
+const captionXml = `<?xml version="1.0" encoding="utf-8" ?><transcript>
+  <text start="0.0" dur="1.5">Hello &amp; welcome</text>
+  <text start="1.5" dur="2.0">This is the second line.</text>
+  <text start="3.5" dur="2.0">Final line.</text>
+</transcript>`;
+
+describe('TranscriptExtractor', () => {
+  it('extracts transcript text from caption tracks', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => captionXml
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/transcript',
+                languageCode: 'en',
+                name: { simpleText: 'English' }
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=caption'
+    });
+
+    expect(result.status).toBe('success');
+    expect(result.transcriptText).toBe('Hello & welcome This is the second line. Final line.');
+    expect(result.transcriptLanguage).toBe('en');
+    expect(result.segments).toHaveLength(3);
+  });
+
+  it('falls back to visible transcript DOM when caption tracks are unavailable', async () => {
+    const document = new DOMParser().parseFromString(
+      `
+      <html>
+        <body>
+          <ytd-transcript-segment-renderer>
+            <div id="content">
+              <span class="segment-timestamp">0:00</span>
+              <yt-formatted-string class="segment-text">Fallback line one</yt-formatted-string>
+            </div>
+          </ytd-transcript-segment-renderer>
+          <ytd-transcript-segment-renderer>
+            <div id="content">
+              <span class="segment-timestamp">0:03</span>
+              <yt-formatted-string class="segment-text">Fallback line two</yt-formatted-string>
+            </div>
+          </ytd-transcript-segment-renderer>
+        </body>
+      </html>
+      `,
+      'text/html'
+    );
+
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => {
+        throw new Error('should not be called');
+      }
+    });
+
+    const result = await extractor.extract({
+      pageData: {},
+      document,
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=fallback'
+    });
+
+    expect(result.status).toBe('success');
+    expect(result.source).toBe('dom');
+    expect(result.transcriptText).toBe('Fallback line one Fallback line two');
+  });
+
+  it('normalizes unusual formatting and empty chunks', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () =>
+        `<?xml version="1.0"?><transcript><text start="0.0" dur="1.0">  First&#39;s line  </text><text start="1.0" dur="1.0">\n</text><text start="2.0" dur="1.0">Second line</text></transcript>`
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/formatting',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=format'
+    });
+
+    expect(result.transcriptText).toBe("First's line Second line");
+    expect(result.segments).toHaveLength(2);
+  });
+
+  it('reports a clear missing transcript status when nothing is available', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => {
+        throw new Error('no transcript');
+      }
+    });
+
+    const result = await extractor.extract({
+      pageData: {},
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=missing'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('no-captions');
+    expect(result.transcriptText).toBe('');
+  });
+});

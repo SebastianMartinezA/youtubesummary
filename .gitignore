@@ -1,0 +1,9 @@
+node_modules
+dist
+artifacts
+coverage
+*.log
+playwright-report
+test-results
+output/playwright/*
+!output/playwright/.gitkeep

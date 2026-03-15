@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube Summary Extension Options</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="options-shell">
+      <h1>YouTube Summary Extension</h1>
+      <p class="intro">Configure the default provider and how summaries are generated.</p>
+      <form id="options-form" class="options-form">
+        <label>
+          <span>Default provider</span>
+          <select name="defaultProvider">
+            <option value="chatgpt">ChatGPT</option>
+            <option value="gemini">Gemini</option>
+            <option value="claude">Claude</option>
+          </select>
+        </label>
+        <label>
+          <span>Summary style</span>
+          <select name="summaryStyle">
+            <option value="concise">Concise</option>
+            <option value="detailed">Detailed</option>
+            <option value="bullets">Bullets</option>
+          </select>
+        </label>
+        <label>
+          <span>Preferred summary language</span>
+          <input name="preferredLanguage" type="text" placeholder="English" />
+        </label>
+        <label class="checkbox-row"><input name="autoSubmit" type="checkbox" /> Auto-submit on provider page</label>
+        <label class="checkbox-row"><input name="includeMetadata" type="checkbox" /> Include video metadata in prompt</label>
+        <label class="checkbox-row"><input name="reuseProviderTab" type="checkbox" /> Reuse existing provider tab when possible</label>
+        <label class="checkbox-row">
+          <input name="allowFallbackWithoutTranscript" type="checkbox" />
+          Allow context-only fallback when no transcript exists
+        </label>
+        <button type="submit">Save settings</button>
+        <p id="status" aria-live="polite"></p>
+      </form>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

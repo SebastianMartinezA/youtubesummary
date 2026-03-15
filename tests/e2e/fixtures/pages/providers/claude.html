@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock Claude</title>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script>
+      const mode = '__MODE__';
+      const app = document.getElementById('app');
+
+      function renderReady() {
+        app.innerHTML = '<div contenteditable="true" data-testid="composer-input"></div><button data-testid="send-button">Send</button><div id="submitted"></div>';
+        app.querySelector('[data-testid="send-button"]').addEventListener('click', () => {
+          app.querySelector('#submitted').textContent = app.querySelector('[data-testid="composer-input"]').textContent;
+        });
+      }
+
+      if (mode === 'ready') {
+        renderReady();
+      } else if (mode === 'delayed') {
+        setTimeout(renderReady, 350);
+      } else {
+        history.replaceState({}, '', '/login');
+        app.innerHTML = '<form><input type="email" /></form>';
+      }
+    </script>
+  </body>
+</html>

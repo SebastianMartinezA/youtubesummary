@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>__TITLE__ - YouTube</title>
+    <meta property="og:title" content="__TITLE__" />
+    <style>
+      body { margin: 0; background: #111; color: #fff; font-family: Arial, sans-serif; }
+      #movie_player {
+        position: relative;
+        width: 960px;
+        height: 540px;
+        margin: 32px auto;
+        background: linear-gradient(180deg, #1f1f1f 0%, #050505 100%);
+      }
+      .ytp-chrome-controls {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 72px;
+      }
+      #channel-name { width: 960px; margin: 0 auto; }
+    </style>
+  </head>
+  <body>
+    <div id="movie_player" class="html5-video-player">
+      <div class="ytp-chrome-controls"></div>
+    </div>
+    <div id="channel-name"><a href="/@fixture">__CHANNEL__</a></div>
+    <script>
+      window.ytInitialPlayerResponse = {
+        videoDetails: {
+          videoId: '__VIDEO_ID__',
+          title: '__TITLE__',
+          author: '__CHANNEL__'
+        },
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: '__CAPTION_URL__',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      };
+    </script>
+  </body>
+</html>

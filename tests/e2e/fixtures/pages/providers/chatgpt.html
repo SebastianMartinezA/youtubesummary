@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock ChatGPT</title>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script>
+      const mode = '__MODE__';
+      const app = document.getElementById('app');
+
+      function renderReady() {
+        app.innerHTML = '<textarea id="prompt-textarea" placeholder="Message ChatGPT"></textarea><button aria-label="Send prompt">Send</button><div id="submitted"></div>';
+        app.querySelector('button').addEventListener('click', () => {
+          app.querySelector('#submitted').textContent = app.querySelector('#prompt-textarea').value;
+        });
+      }
+
+      if (mode === 'ready') {
+        renderReady();
+      } else if (mode === 'delayed') {
+        setTimeout(renderReady, 300);
+      } else {
+        app.innerHTML = '<p>Login required</p>';
+      }
+    </script>
+  </body>
+</html>
