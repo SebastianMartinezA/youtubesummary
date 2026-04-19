@@ -20,13 +20,34 @@
         right: 0;
         bottom: 0;
         height: 72px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0 16px;
+      }
+      .ytp-right-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .ytp-control {
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
       }
       #channel-name { width: 960px; margin: 0 auto; }
     </style>
   </head>
   <body>
     <div id="movie_player" class="html5-video-player">
-      <div class="ytp-chrome-controls"></div>
+      <div class="ytp-chrome-controls">
+        <div class="ytp-right-controls">
+          <div class="ytp-control" aria-hidden="true"></div>
+          <div class="ytp-control" aria-hidden="true"></div>
+          <div class="ytp-control" aria-hidden="true"></div>
+        </div>
+      </div>
     </div>
     <div id="channel-name"><a href="/@fixture">__CHANNEL__</a></div>
     <script>

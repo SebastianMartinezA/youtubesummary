@@ -7,10 +7,17 @@ const settings: ExtensionSettings = {
   defaultProvider: 'chatgpt',
   autoSubmit: true,
   summaryStyle: 'concise',
+  optionsTheme: 'system',
   includeMetadata: true,
   preferredLanguage: 'English',
+  customPromptInstructions: '',
+  menuProviders: ['chatgpt', 'gemini', 'claude'],
   reuseProviderTab: true,
-  allowFallbackWithoutTranscript: false,
+  enableClickableTimestamps: false,
+  enableExportCopyTools: false,
+  enableQuickPromptPresets: false,
+  enableKeyboardShortcut: false,
+  enableCopyOnlyAction: false,
   devLogging: false
 };
 
@@ -23,9 +30,9 @@ describe('background service', () => {
     query: vi.fn(async () => [{ id: 7, url: 'https://chatgpt.com/' }]),
     create: vi.fn(async () => ({ id: 9, url: 'https://chatgpt.com/' })),
     update: vi.fn(async () => ({ id: 7, url: 'https://chatgpt.com/' })),
-    sendMessage: vi.fn(async (_tabId: number, message: { type: string }) =>
+    sendMessage: vi.fn(async (_tabId: number, message: { type: string; payload?: { provider?: string } }) =>
       message.type === 'provider:ping'
-        ? { provider: 'chatgpt', ready: true, pageState: 'ready' }
+        ? { provider: message.payload?.provider ?? 'chatgpt', ready: true, pageState: 'ready' }
         : { ok: true }
     )
   };
@@ -107,6 +114,31 @@ describe('background service', () => {
     expect(result.tabId).toBe(9);
   });
 
+  it('opens Z.ai on the real chat host', async () => {
+    tabs.create.mockResolvedValueOnce({ id: 21, url: 'https://chat.z.ai/' });
+    state.getSettings.mockResolvedValueOnce({
+      ...settings,
+      reuseProviderTab: false
+    });
+
+    const service = createBackgroundService({
+      state,
+      tabs
+    });
+
+    const result = await service.openProviderTab({
+      provider: 'zai',
+      prompt: 'Summarize this',
+      sourceUrl: 'https://www.youtube.com/watch?v=abc'
+    });
+
+    expect(tabs.create).toHaveBeenCalledWith({
+      url: 'https://chat.z.ai/',
+      active: true
+    });
+    expect(result.tabId).toBe(21);
+  });
+
   it('sends prompt payloads to provider tabs', async () => {
     const service = createBackgroundService({
       state,
@@ -121,5 +153,94 @@ describe('background service', () => {
     });
 
     expect(tabs.sendMessage).toHaveBeenCalledWith(7, expect.objectContaining({ type: 'provider:inject' }));
+  });
+
+  it('waits through a slow provider boot before delivering the prompt', async () => {
+    vi.useFakeTimers();
+
+    const delayedTabs = {
+      ...tabs,
+      sendMessage: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('not ready'))
+        .mockRejectedValueOnce(new Error('not ready'))
+        .mockRejectedValueOnce(new Error('not ready'))
+        .mockRejectedValueOnce(new Error('not ready'))
+        .mockRejectedValueOnce(new Error('not ready'))
+        .mockResolvedValueOnce({
+          provider: 'kimi',
+          ready: true,
+          pageState: 'ready'
+        })
+        .mockResolvedValueOnce({ ok: true })
+    };
+
+    const service = createBackgroundService({
+      state,
+      tabs: delayedTabs
+    });
+
+    const dispatchPromise = service.dispatchPromptToProviderTab(7, {
+      provider: 'kimi',
+      prompt: 'Summarize this',
+      sourceUrl: 'https://www.youtube.com/watch?v=abc',
+      autoSubmit: true
+    });
+
+    await vi.advanceTimersByTimeAsync(8000);
+
+    await expect(dispatchPromise).resolves.toEqual({ ok: true });
+    vi.useRealTimers();
+  });
+
+  it('does not trigger the keyboard shortcut flow when the setting is disabled', async () => {
+    const service = createBackgroundService({
+      state,
+      tabs
+    });
+
+    await expect(
+      service.triggerPrimaryActionForActiveTab({
+        query: vi.fn(async () => [{ id: 99, url: 'https://www.youtube.com/watch?v=abc' }]),
+        sendMessage: vi.fn(async () => ({ ok: true }))
+      })
+    ).resolves.toBe(false);
+  });
+
+  it('can summarize from a payload and surfaces provider delivery failures to the caller', async () => {
+    vi.useFakeTimers();
+    state.getSettings.mockResolvedValueOnce({
+      ...settings,
+      reuseProviderTab: false
+    });
+    const failingTabs = {
+      ...tabs,
+      sendMessage: vi
+        .fn()
+        .mockResolvedValueOnce({ provider: 'chatgpt', ready: true, pageState: 'ready' })
+        .mockRejectedValue(new Error('not ready'))
+    };
+
+    const service = createBackgroundService({
+      state,
+      tabs: failingTabs
+    });
+
+    const summarizePromise = service.summarize({
+      provider: 'chatgpt',
+      title: 'Video title',
+      channelName: 'Channel',
+      url: 'https://www.youtube.com/watch?v=abc',
+      transcriptText: 'One two three',
+      transcriptWasFallback: false
+    });
+    const rejectionExpectation = expect(summarizePromise).rejects.toThrow(
+      'Unable to deliver prompt to provider tab'
+    );
+
+    await vi.advanceTimersByTimeAsync(9000);
+
+    await rejectionExpectation;
+    vi.useRealTimers();
   });
 });

@@ -36,8 +36,29 @@ document.addEventListener(REQUEST_EVENT, (event) => {
 
 document.addEventListener(TRANSCRIPT_REQUEST_EVENT, (event) => {
   const customEvent = event as CustomEvent<{ requestId?: string }>;
+  const videoKey = getCurrentVideoKey();
+  if (videoKey !== transcriptCache.videoKey) {
+    transcriptCache.videoKey = videoKey;
+    transcriptCache.successfulPayload = null;
+    transcriptCache.pendingPayload = null;
+  }
 
-  void readTranscriptFromPage()
+  const transcriptRequest =
+    transcriptCache.successfulPayload !== null
+      ? Promise.resolve(transcriptCache.successfulPayload)
+      : transcriptCache.pendingPayload ??
+        (transcriptCache.pendingPayload = readTranscriptFromPage()
+          .then((payload) => {
+            if (payload && payload.segments.length > 0) {
+              transcriptCache.successfulPayload = payload;
+            }
+            return payload;
+          })
+          .finally(() => {
+            transcriptCache.pendingPayload = null;
+          }));
+
+  void transcriptRequest
     .then((payload) => {
       document.dispatchEvent(
         new CustomEvent(TRANSCRIPT_RESPONSE_EVENT, {
@@ -59,6 +80,16 @@ document.addEventListener(TRANSCRIPT_REQUEST_EVENT, (event) => {
       );
     });
 });
+
+const transcriptCache: {
+  videoKey: string;
+  successfulPayload: Awaited<ReturnType<typeof readTranscriptFromPage>> | null;
+  pendingPayload: Promise<Awaited<ReturnType<typeof readTranscriptFromPage>>> | null;
+} = {
+  videoKey: '',
+  successfulPayload: null,
+  pendingPayload: null
+};
 
 async function readTranscriptFromPage() {
   const existingSegments = readTranscriptSegmentsFromDom(document);
@@ -130,7 +161,7 @@ function findTranscriptParams(initialData: unknown): string | null {
 function readTranscriptSegmentsFromDom(documentRef: Document) {
   return Array.from(
     documentRef.querySelectorAll('ytd-transcript-segment-renderer, .ytd-transcript-segment-renderer')
-  ).reduce<Array<{ text: string; timestampText?: string }>>((segments, node) => {
+  ).reduce<Array<{ text: string; timestampText?: string; startMs?: number }>>((segments, node) => {
     const text = normalizeText(
       node.querySelector('.segment-text, [class*="segment-text"], [data-start-ms]')?.textContent
     );
@@ -141,9 +172,14 @@ function readTranscriptSegmentsFromDom(documentRef: Document) {
     const timestampText = normalizeText(
       node.querySelector('.segment-timestamp, [class*="segment-timestamp"]')?.textContent
     );
+    const startMsValue =
+      node.querySelector<HTMLElement>('[data-start-ms]')?.getAttribute('data-start-ms') ??
+      (node as HTMLElement).getAttribute('data-start-ms');
+    const startMs = parsePositiveInteger(startMsValue);
 
     segments.push({
       text,
+      ...(startMs !== undefined ? { startMs } : {}),
       ...(timestampText ? { timestampText } : {})
     });
     return segments;
@@ -167,4 +203,19 @@ async function waitForTranscriptSegments(documentRef: Document, timeoutMs: numbe
 
 function normalizeText(value: string | null | undefined) {
   return value?.replace(/\s+/g, ' ').trim() ?? '';
+}
+
+function parsePositiveInteger(value: string | null | undefined) {
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+function getCurrentVideoKey() {
+  const url = new URL(window.location.href);
+  const videoId = url.searchParams.get('v');
+  return videoId ? `${url.pathname}?v=${videoId}` : window.location.href;
 }

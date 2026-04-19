@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildRecoveryStateKey, DEFAULT_SETTINGS, ExtensionState } from '@shared/storage';
+import {
+  buildRecoveryStateKey,
+  DEFAULT_SETTINGS,
+  ExtensionState
+} from '@shared/storage';
 import type { PromptRecoveryState } from '@shared/types';
 
 function createChromeStorageMock() {
@@ -49,36 +53,74 @@ describe('ExtensionState', () => {
   });
 
   it('returns default settings when storage is empty', async () => {
-    await expect(state.getSettings()).resolves.toEqual(DEFAULT_SETTINGS);
+    await expect(state.getSettings()).resolves.toEqual({
+      ...DEFAULT_SETTINGS,
+      reuseProviderTab: false
+    });
+  });
+
+  it('defaults advanced features to off', async () => {
+    await expect(state.getSettings()).resolves.toEqual(
+      expect.objectContaining({
+        enableClickableTimestamps: false,
+        enableExportCopyTools: false,
+        enableQuickPromptPresets: false,
+        enableKeyboardShortcut: false,
+        enableCopyOnlyAction: false
+      })
+    );
+  });
+
+  it('defaults the options theme to system', async () => {
+    await expect(state.getSettings()).resolves.toEqual(
+      expect.objectContaining({
+        optionsTheme: 'system'
+      })
+    );
+  });
+
+  it('derives the preferred language default from the system locale', async () => {
+    const languageGetter = vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('es-AR');
+
+    await expect(state.getSettings()).resolves.toEqual(
+      expect.objectContaining({
+        preferredLanguage: 'Spanish'
+      })
+    );
+
+    languageGetter.mockRestore();
   });
 
   it('merges partial persisted settings with defaults', async () => {
     await storageMock.area.set({
       extensionSettings: {
         defaultProvider: 'gemini',
-        summaryStyle: 'bullets'
+        summaryStyle: 'super_concise'
       }
     });
 
     await expect(state.getSettings()).resolves.toEqual({
       ...DEFAULT_SETTINGS,
       defaultProvider: 'gemini',
-      summaryStyle: 'bullets'
+      summaryStyle: 'super_concise'
     });
   });
 
   it('stores settings updates defensively', async () => {
     await state.updateSettings({
       defaultProvider: 'claude',
-      preferredLanguage: 'es',
-      autoSubmit: false
+      preferredLanguage: 'German',
+      autoSubmit: false,
+      optionsTheme: 'dark'
     });
 
     await expect(state.getSettings()).resolves.toEqual({
       ...DEFAULT_SETTINGS,
       defaultProvider: 'claude',
-      preferredLanguage: 'es',
-      autoSubmit: false
+      preferredLanguage: 'German',
+      customPromptInstructions: '',
+      autoSubmit: false,
+      optionsTheme: 'dark'
     });
   });
 

@@ -130,4 +130,187 @@ describe('TranscriptExtractor', () => {
     expect(result.reason).toBe('no-captions');
     expect(result.transcriptText).toBe('');
   });
+
+  it('reports track-missing when caption metadata exists without a usable track URL', async () => {
+    const extractor = new TranscriptExtractor();
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=trackmissing'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('track-missing');
+  });
+
+  it('prefers non-ASR caption tracks when multiple transcript tracks are present', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async (url) =>
+        `<?xml version="1.0"?><transcript><text start="0.0" dur="1.0">${url}</text></transcript>`
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/asr',
+                languageCode: 'en',
+                kind: 'asr',
+                vssId: 'a.en'
+              },
+              {
+                baseUrl: 'https://captions.example/manual',
+                languageCode: 'en',
+                vssId: '.en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=preferredtrack'
+    });
+
+    expect(result.status).toBe('success');
+    expect(result.transcriptText).toContain('https://captions.example/manual');
+  });
+
+  it('reports fetch-failed when a caption track exists but the transcript cannot be loaded', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => {
+        throw new Error('network failed');
+      }
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/fail',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=fetchfail'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('fetch-failed');
+  });
+
+  it('reports transcript-empty when the caption response contains no usable text', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => `<?xml version="1.0"?><transcript><text start="0.0" dur="1.0">   </text></transcript>`
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/empty',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=empty'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('transcript-empty');
+  });
+
+  it('reports parse-failed when the caption response is malformed', async () => {
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => '<transcript><text start="0">Broken'
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/badxml',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=parsefail'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('parse-failed');
+  });
+
+  it('caches caption fetches for the same transcript track URL', async () => {
+    let fetchCalls = 0;
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => {
+        fetchCalls += 1;
+        return captionXml;
+      }
+    });
+
+    const input = {
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/cached-track',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=cached'
+    };
+
+    const first = await extractor.extract(input);
+    const second = await extractor.extract(input);
+
+    expect(first.status).toBe('success');
+    expect(second.status).toBe('success');
+    expect(fetchCalls).toBe(1);
+  });
 });

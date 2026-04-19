@@ -24,6 +24,31 @@ const composerSelectorSets: Record<ProviderId, string[]> = {
     '[role="textbox"][contenteditable="true"]',
     'textarea',
     '[contenteditable="true"]'
+  ],
+  deepseek: [
+    'textarea',
+    '[role="textbox"][contenteditable="true"]',
+    '[contenteditable="true"]',
+    '.ql-editor[contenteditable="true"]'
+  ],
+  grok: [
+    'textarea',
+    '[role="textbox"][contenteditable="true"]',
+    '[contenteditable="true"]'
+  ],
+  kimi: [
+    '.chat-input-editor[contenteditable="true"]',
+    'textarea',
+    '.ql-editor[contenteditable="true"]',
+    '[role="textbox"][contenteditable="true"]',
+    '[contenteditable="true"]'
+  ],
+  zai: [
+    '.chat-input-editor[contenteditable="true"]',
+    'div[aria-label*="Send Message" i] ~ [role="textbox"][contenteditable="true"]',
+    'textarea',
+    '[role="textbox"][contenteditable="true"]',
+    '[contenteditable="true"]'
   ]
 };
 
@@ -48,13 +73,45 @@ const submitSelectorSets: Record<ProviderId, string[]> = {
     'button[aria-label*="Send" i]',
     'button[type="submit"]',
     'button[title*="Send" i]'
+  ],
+  deepseek: [
+    'button[aria-label*="Send" i]',
+    'button[aria-label*="发送" i]',
+    'button[title*="Send" i]',
+    'button[type="submit"]',
+    'button[data-testid*="send"]'
+  ],
+  grok: [
+    'button[aria-label*="Send" i]',
+    'button[title*="Send" i]',
+    'button[type="submit"]',
+    'button[data-testid*="send"]'
+  ],
+  kimi: [
+    'button[aria-label*="Send" i]',
+    'button[aria-label*="发送" i]',
+    'button[title*="Send" i]',
+    'button[type="submit"]',
+    'button[data-testid*="send"]'
+  ],
+  zai: [
+    '[aria-label*="Send Message" i] button',
+    'button[aria-label*="Send" i]',
+    'button[aria-label*="发送" i]',
+    'button[title*="Send" i]',
+    'button[type="submit"]',
+    'button[data-testid*="send"]'
   ]
 };
 
 const providerUrls: Record<ProviderId, string> = {
   chatgpt: 'https://chatgpt.com/',
   gemini: 'https://gemini.google.com/app',
-  claude: 'https://claude.ai/new'
+  claude: 'https://claude.ai/new',
+  deepseek: 'https://chat.deepseek.com/',
+  grok: 'https://grok.com/',
+  kimi: 'https://www.kimi.com/',
+  zai: 'https://chat.z.ai/'
 };
 
 function buildAdapter(provider: ProviderId): ProviderAdapter {
@@ -68,6 +125,15 @@ function buildAdapter(provider: ProviderId): ProviderAdapter {
 
       if (provider === 'gemini' && !url.pathname.startsWith('/app')) {
         return 'loading';
+      }
+
+       if (
+        (provider === 'deepseek' && /login|sign[_-]?in/i.test(url.pathname)) ||
+        (provider === 'grok' && /login|sign[_-]?in/i.test(url.pathname)) ||
+        (provider === 'kimi' && /login|sign[_-]?in/i.test(url.pathname)) ||
+        (provider === 'zai' && /login|sign[_-]?in|auth/i.test(url.pathname))
+      ) {
+        return 'unauthenticated';
       }
 
       if (findFirstMatchingElement(document, composerSelectorSets[provider])) {
@@ -96,7 +162,7 @@ function buildAdapter(provider: ProviderId): ProviderAdapter {
       }
     },
     submitWithKeyboard(element) {
-      if (provider === 'gemini') {
+      if (provider === 'gemini' || provider === 'deepseek' || provider === 'kimi' || provider === 'zai') {
         return submitComposerWithKeyboard(provider, element);
       }
       return false;
@@ -107,7 +173,11 @@ function buildAdapter(provider: ProviderId): ProviderAdapter {
 const adapters = {
   chatgpt: buildAdapter('chatgpt'),
   gemini: buildAdapter('gemini'),
-  claude: buildAdapter('claude')
+  claude: buildAdapter('claude'),
+  deepseek: buildAdapter('deepseek'),
+  grok: buildAdapter('grok'),
+  kimi: buildAdapter('kimi'),
+  zai: buildAdapter('zai')
 } satisfies Record<ProviderId, ProviderAdapter>;
 
 export function getProviderAdapter(provider: ProviderId): ProviderAdapter {
@@ -188,6 +258,11 @@ function writeContentEditablePrompt(element: HTMLElement, prompt: string, provid
     return;
   }
 
+  if (prompt.includes('\n')) {
+    writeMultilineContentEditablePrompt(element, prompt);
+    return;
+  }
+
   element.focus();
 
   const selection = element.ownerDocument.getSelection();
@@ -219,6 +294,17 @@ function writeContentEditablePrompt(element: HTMLElement, prompt: string, provid
   }
 
   dispatchEditorEvents(element, prompt);
+}
+
+function writeMultilineContentEditablePrompt(element: HTMLElement, prompt: string) {
+  element.focus();
+  clearEditableContent(element);
+  selectAllEditableContent(element);
+  dispatchBeforeInputEvent(element, prompt, 'insertFromPaste');
+  element.replaceChildren(buildStructuredPromptFragment(element.ownerDocument, prompt));
+
+  moveCaretToEnd(element);
+  dispatchEditorEvents(element, prompt, 'insertFromPaste');
 }
 
 function writeGeminiContentEditablePrompt(element: HTMLElement, prompt: string) {
@@ -271,6 +357,23 @@ function moveCaretToEnd(element: HTMLElement) {
   range.collapse(false);
   selection?.removeAllRanges();
   selection?.addRange(range);
+}
+
+function buildStructuredPromptFragment(documentRef: Document, prompt: string) {
+  const fragment = documentRef.createDocumentFragment();
+  const lines = prompt.split('\n');
+
+  for (const line of lines) {
+    const block = documentRef.createElement('p');
+    if (line.length > 0) {
+      block.textContent = line;
+    } else {
+      block.append(documentRef.createElement('br'));
+    }
+    fragment.append(block);
+  }
+
+  return fragment;
 }
 
 function dispatchBeforeInputEvent(

@@ -1,19 +1,65 @@
 import type { ExtensionSettings, PromptRecoveryState } from '@shared/types';
+import { PROVIDER_IDS } from '@shared/providers';
 
 const SETTINGS_KEY = 'extensionSettings';
 const RECOVERY_KEY = 'promptRecoveryState';
 export const RECOVERY_STATE_SEPARATOR = '::';
 
-export const DEFAULT_SETTINGS: ExtensionSettings = {
-  defaultProvider: 'chatgpt',
-  autoSubmit: true,
-  summaryStyle: 'concise',
-  includeMetadata: true,
-  preferredLanguage: 'English',
-  reuseProviderTab: true,
-  allowFallbackWithoutTranscript: false,
-  devLogging: false
+const FALLBACK_LANGUAGE_NAMES: Record<string, string> = {
+  ar: 'Arabic',
+  de: 'German',
+  en: 'English',
+  es: 'Spanish',
+  fr: 'French',
+  hi: 'Hindi',
+  it: 'Italian',
+  ja: 'Japanese',
+  ko: 'Korean',
+  pt: 'Portuguese',
+  ru: 'Russian',
+  zh: 'Chinese'
 };
+
+export function resolvePreferredLanguageFromLocale(locale = globalThis.navigator?.language): string {
+  const normalizedLocale = locale?.trim() || 'en';
+  const languageCode = getLanguageCode(normalizedLocale);
+
+  if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+    try {
+      const displayName = new Intl.DisplayNames(['en'], { type: 'language' }).of(languageCode);
+      if (displayName) {
+        const normalizedDisplayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+        return normalizedDisplayName;
+      }
+    } catch {
+      // Fall back to the static map below.
+    }
+  }
+
+  return FALLBACK_LANGUAGE_NAMES[languageCode] ?? normalizedLocale;
+}
+
+export function buildDefaultSettings(): ExtensionSettings {
+  return {
+    defaultProvider: 'chatgpt',
+    autoSubmit: true,
+    summaryStyle: 'concise',
+    optionsTheme: 'system',
+    includeMetadata: true,
+    preferredLanguage: resolvePreferredLanguageFromLocale(),
+    customPromptInstructions: '',
+    menuProviders: ['chatgpt', 'gemini', 'claude'],
+    reuseProviderTab: false,
+    enableClickableTimestamps: false,
+    enableExportCopyTools: false,
+    enableQuickPromptPresets: false,
+    enableKeyboardShortcut: false,
+    enableCopyOnlyAction: false,
+    devLogging: false
+  };
+}
+
+export const DEFAULT_SETTINGS: ExtensionSettings = buildDefaultSettings();
 
 type StorageShape = {
   [SETTINGS_KEY]?: unknown;
@@ -31,20 +77,53 @@ type StorageAreaLike = {
 const settingsKeys = Object.keys(DEFAULT_SETTINGS) as Array<keyof ExtensionSettings>;
 
 function sanitizeSettings(value: unknown): ExtensionSettings {
+  const defaultSettings = buildDefaultSettings();
   if (!value || typeof value !== 'object') {
-    return { ...DEFAULT_SETTINGS };
+    return defaultSettings;
   }
 
-  const nextSettings = { ...DEFAULT_SETTINGS };
+  const nextSettings = { ...defaultSettings };
 
   for (const key of settingsKeys) {
     const candidate = (value as Partial<ExtensionSettings>)[key];
-    if (candidate !== undefined) {
-      nextSettings[key] = candidate as never;
+    if (candidate === undefined) {
+      continue;
     }
+
+    if (key === 'menuProviders') {
+      nextSettings.menuProviders = sanitizeMenuProviders(candidate, defaultSettings.menuProviders);
+      continue;
+    }
+
+    nextSettings[key] = candidate as never;
   }
 
   return nextSettings;
+}
+
+function sanitizeMenuProviders(value: unknown, fallback: ExtensionSettings['menuProviders']) {
+  if (!Array.isArray(value)) {
+    return fallback;
+  }
+
+  const filtered = value.filter((providerId): providerId is ExtensionSettings['menuProviders'][number] => {
+    return typeof providerId === 'string' && PROVIDER_IDS.includes(providerId as ExtensionSettings['menuProviders'][number]);
+  });
+
+  const unique = Array.from(new Set(filtered)).slice(0, 3);
+  return unique.length > 0 ? unique : fallback;
+}
+
+function getLanguageCode(locale: string) {
+  if (typeof Intl !== 'undefined' && 'Locale' in Intl) {
+    try {
+      return new Intl.Locale(locale).language;
+    } catch {
+      // Fall back to string parsing below.
+    }
+  }
+
+  return locale.split(/[-_]/)[0]?.toLowerCase() || 'en';
 }
 
 function sanitizeRecoveryStateMap(value: unknown): RecoveryStateMap {

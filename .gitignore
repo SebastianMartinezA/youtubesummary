@@ -5,5 +5,9 @@ coverage
 *.log
 playwright-report
 test-results
+.impeccable.md
+docs/superpowers/
 output/playwright/*
 !output/playwright/.gitkeep
+output/icon-exploration/
+icon-system.md

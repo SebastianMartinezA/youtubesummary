@@ -1,33 +1,29 @@
+import type { SummaryUiStrings } from '@shared/i18n';
+
 export interface SummaryButtonRefs {
   container: HTMLDivElement;
   button: HTMLButtonElement;
+  tooltip: HTMLDivElement;
   menu: HTMLDivElement;
-  providerButtons: Record<'chatgpt' | 'gemini' | 'claude', HTMLButtonElement>;
 }
 
-export function ensureSummaryButton(root: ShadowRoot): SummaryButtonRefs {
+export function ensureSummaryButton(root: ShadowRoot, strings: SummaryUiStrings): SummaryButtonRefs {
   const existing = root.querySelector<HTMLDivElement>('.yt-summary-root');
   const existingButton = root.querySelector<HTMLButtonElement>('.yt-summary-button');
+  const existingTooltip = root.querySelector<HTMLDivElement>('.yt-summary-tooltip');
+  const existingMenu = root.querySelector<HTMLDivElement>('.yt-summary-menu');
 
-  if (existing && existingButton) {
-    const existingMenu = root.querySelector<HTMLDivElement>('.yt-summary-menu');
-    const providerButtons = {
-      chatgpt: root.querySelector<HTMLButtonElement>('[data-provider="chatgpt"]'),
-      gemini: root.querySelector<HTMLButtonElement>('[data-provider="gemini"]'),
-      claude: root.querySelector<HTMLButtonElement>('[data-provider="claude"]')
+  if (existing && existingButton && existingTooltip && existingMenu) {
+    syncButtonStrings(existingButton, existingTooltip, existingMenu, strings);
+    return {
+      container: existing,
+      button: existingButton,
+      tooltip: existingTooltip,
+      menu: existingMenu
     };
-
-    if (existingMenu && providerButtons.chatgpt && providerButtons.gemini && providerButtons.claude) {
-      return {
-        container: existing,
-        button: existingButton,
-        menu: existingMenu,
-        providerButtons: providerButtons as SummaryButtonRefs['providerButtons']
-      };
-    }
-
-    existing.remove();
   }
+
+  existing?.remove();
 
   const container = document.createElement('div');
   container.className = 'yt-summary-root';
@@ -36,37 +32,54 @@ export function ensureSummaryButton(root: ShadowRoot): SummaryButtonRefs {
   button.className = 'yt-summary-button';
   button.type = 'button';
   button.innerHTML = `
-    <span class="yt-summary-icon" aria-hidden="true">✦</span>
-    <span class="yt-summary-sr">Summarize Video</span>
+    <span class="yt-summary-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+        <path
+          d="M12 3.75l1.33 3.92 3.92 1.33-3.92 1.33L12 14.25l-1.33-3.92-3.92-1.33 3.92-1.33L12 3.75Z"
+          fill="currentColor"
+        />
+        <path d="M18.25 13.75l.75 2.25 2.25.75-2.25.75-.75 2.25-.75-2.25-2.25-.75 2.25-.75.75-2.25Z" fill="currentColor" />
+        <path d="M6 14.5l.56 1.69 1.69.56-1.69.56L6 19l-.56-1.69-1.69-.56 1.69-.56L6 14.5Z" fill="currentColor" />
+      </svg>
+    </span>
+    <span class="yt-summary-sr"></span>
   `;
-  button.setAttribute('aria-label', 'Summarize Video');
-  button.title = 'Summarize Video';
+
+  const tooltip = document.createElement('div');
+  tooltip.className = 'yt-summary-tooltip';
+  tooltip.setAttribute('role', 'tooltip');
+  tooltip.innerHTML = '<div class="yt-summary-tooltip-text"></div>';
 
   const menu = document.createElement('div');
   menu.className = 'yt-summary-menu';
   menu.dataset.open = 'false';
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'Choose provider');
 
-  const providerButtons = {
-    chatgpt: createProviderButton('chatgpt', 'ChatGPT'),
-    gemini: createProviderButton('gemini', 'Gemini'),
-    claude: createProviderButton('claude', 'Claude')
-  };
-
-  menu.append(providerButtons.chatgpt, providerButtons.gemini, providerButtons.claude);
-  container.append(button, menu);
+  syncButtonStrings(button, tooltip, menu, strings);
+  container.append(button, tooltip, menu);
   root.append(container);
 
-  return { container, button, menu, providerButtons };
+  return { container, button, tooltip, menu };
 }
 
-function createProviderButton(provider: 'chatgpt' | 'gemini' | 'claude', label: string) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'yt-summary-menu-item';
-  button.dataset.provider = provider;
-  button.setAttribute('role', 'menuitem');
-  button.textContent = label;
-  return button;
+function syncButtonStrings(
+  button: HTMLButtonElement,
+  tooltip: HTMLDivElement,
+  menu: HTMLDivElement,
+  strings: SummaryUiStrings
+) {
+  const srText = button.querySelector<HTMLElement>('.yt-summary-sr');
+  if (srText) {
+    srText.textContent = strings.summarizeVideo;
+  }
+
+  button.setAttribute('aria-label', strings.summarizeVideo);
+  button.title = strings.summarizeVideo;
+  const tooltipText = tooltip.querySelector<HTMLElement>('.yt-summary-tooltip-text');
+  if (tooltipText) {
+    tooltipText.textContent = strings.summarizeVideo;
+  } else {
+    tooltip.textContent = strings.summarizeVideo;
+  }
+  menu.setAttribute('aria-label', strings.chooseProvider);
 }

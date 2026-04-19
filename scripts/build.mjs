@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 const watch = process.argv.includes('--watch');
+const includeSourceMaps = watch || process.argv.includes('--sourcemap');
 const rootDir = process.cwd();
 const distDir = path.join(rootDir, 'dist');
 
@@ -17,15 +18,18 @@ const entries = [
 
 async function copyStaticAssets() {
   await mkdir(path.join(distDir, 'options'), { recursive: true });
-  await cp(path.join(rootDir, 'manifest.json'), path.join(distDir, 'manifest.json'));
+  await mkdir(path.join(distDir, 'icons'), { recursive: true });
+  await cp(path.join(rootDir, 'src/manifest.json'), path.join(distDir, 'manifest.json'));
   await cp(path.join(rootDir, 'src/options/index.html'), path.join(distDir, 'options/index.html'));
   await cp(path.join(rootDir, 'src/options/styles.css'), path.join(distDir, 'options/styles.css'));
+  await cp(path.join(rootDir, 'src/assets/icons'), path.join(distDir, 'icons'), { recursive: true });
 }
 
 async function startBuild() {
   await rm(distDir, { recursive: true, force: true });
   await mkdir(path.join(distDir, 'content'), { recursive: true });
   await mkdir(path.join(distDir, 'options'), { recursive: true });
+  await mkdir(path.join(distDir, 'icons'), { recursive: true });
 
   const buildOptions = {
     entryPoints: Object.fromEntries(entries.map((entry) => [entry.out, entry.in])),
@@ -34,7 +38,7 @@ async function startBuild() {
     target: 'chrome120',
     platform: 'browser',
     outdir: distDir,
-    sourcemap: true,
+    sourcemap: includeSourceMaps,
     logLevel: 'info',
     define: {
       __DEV__: JSON.stringify(watch || process.env.NODE_ENV !== 'production')

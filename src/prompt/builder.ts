@@ -64,10 +64,6 @@ function buildPromptPrefixSections(
 
   sections.push(`Respond in ${settings.preferredLanguage}.`);
 
-  if (settings.summaryStyle === 'bullets') {
-    sections.push('Use bullet points for the main summary.');
-  }
-
   if (context.transcriptWasFallback) {
     sections.push('The transcript may be incomplete or approximate, so mention uncertainty where appropriate.');
   }
@@ -90,21 +86,64 @@ function buildPromptPrefixSections(
     );
   }
 
-  sections.push(
-    [
-      'Executive summary',
-      'Provide a concise overview of the video\'s main ideas.'
-    ].join('\n')
-  );
+  if (settings.enableClickableTimestamps) {
+    sections.push('When useful, cite timestamps as mm:ss.');
+  }
 
-  sections.push(
-    [
-      'Key points',
-      'List the most important takeaways and supporting details.'
-    ].join('\n')
-  );
+  sections.push(...buildSummaryInstructions(settings));
 
   return sections;
+}
+
+function buildSummaryInstructions(settings: ExtensionSettings): string[] {
+  const { summaryStyle } = settings;
+
+  switch (summaryStyle) {
+    case 'super_concise':
+      return [
+        [
+          'Response format',
+          'Output only one sentence of no more than 20 words. No headings. No bullet points. No preamble.'
+        ].join('\n')
+      ];
+    case 'detailed':
+      return [
+        [
+          'Response format',
+          'Use short sections titled: Main idea, Key points, Conclusion. Stay grounded in the transcript. Do not invent details or filler.'
+        ].join('\n')
+      ];
+    case 'bullets':
+      return [
+        [
+          'Response format',
+          'Output only 3 to 5 bullet points. No intro paragraph. Each bullet should capture one key takeaway or supporting detail.'
+        ].join('\n')
+      ];
+    case 'custom': {
+      return baseCustomInstructions(settings);
+    }
+    case 'concise':
+    default:
+      return [
+        [
+          'Response format',
+          'Output only one short paragraph of roughly 80 to 120 words. No headings. No bullet points. Focus on the thesis and most important takeaways. Avoid fine-grained specifications unless they are central to the video.'
+        ].join('\n')
+      ];
+  }
+}
+
+function baseCustomInstructions(settings: ExtensionSettings): string[] {
+  const customInstructions = settings.customPromptInstructions.trim();
+  if (!customInstructions) {
+    return buildSummaryInstructions({
+      ...settings,
+      summaryStyle: 'concise'
+    });
+  }
+
+  return [['Custom instructions', customInstructions].join('\n')];
 }
 
 function condenseTranscript(transcriptText: string, byteBudget: number) {

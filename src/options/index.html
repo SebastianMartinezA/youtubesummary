@@ -3,12 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>YouTube Summary Extension Options</title>
+    <title>Summary for Youtube Options</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <div class="options-toolbar">
+      <input name="optionsTheme" type="hidden" value="system" />
+      <div class="segmented-control segmented-control--compact" data-theme-control="true" role="radiogroup" aria-label="Appearance">
+        <button type="button" class="segmented-option" data-theme-option="system" role="radio" aria-checked="false" aria-label="Sistema">Sistema</button>
+        <button type="button" class="segmented-option" data-theme-option="light" role="radio" aria-checked="false" aria-label="Claro">Claro</button>
+        <button type="button" class="segmented-option" data-theme-option="dark" role="radio" aria-checked="false" aria-label="Oscuro">Oscuro</button>
+      </div>
+    </div>
     <main class="options-shell">
-      <h1>YouTube Summary Extension</h1>
+      <h1>Summary for Youtube</h1>
       <p class="intro">Configure the default provider and how summaries are generated.</p>
       <form id="options-form" class="options-form">
         <label>
@@ -17,27 +25,130 @@
             <option value="chatgpt">ChatGPT</option>
             <option value="gemini">Gemini</option>
             <option value="claude">Claude</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="grok">Grok</option>
+            <option value="kimi">Kimi</option>
+            <option value="zai">Z.ai</option>
           </select>
         </label>
         <label>
           <span>Summary style</span>
           <select name="summaryStyle">
+            <option value="super_concise">Super concise</option>
             <option value="concise">Concise</option>
             <option value="detailed">Detailed</option>
             <option value="bullets">Bullets</option>
+            <option value="custom">Custom</option>
           </select>
         </label>
         <label>
           <span>Preferred summary language</span>
-          <input name="preferredLanguage" type="text" placeholder="English" />
+          <select name="preferredLanguagePreset">
+            <option value="English">English</option>
+            <option value="Spanish">Spanish</option>
+            <option value="Portuguese">Portuguese</option>
+            <option value="French">French</option>
+            <option value="German">German</option>
+            <option value="Italian">Italian</option>
+            <option value="Japanese">Japanese</option>
+            <option value="Korean">Korean</option>
+            <option value="Chinese">Chinese</option>
+            <option value="Arabic">Arabic</option>
+            <option value="Hindi">Hindi</option>
+            <option value="Russian">Russian</option>
+            <option value="__other__">Other</option>
+          </select>
+          <input name="preferredLanguageCustom" type="text" placeholder="Type a language" hidden disabled />
+        </label>
+        <label data-custom-prompt-field="true" hidden>
+          <span>Custom instructions</span>
+          <textarea
+            name="customPromptInstructions"
+            rows="5"
+            placeholder="Example: Summarize the main argument in two short paragraphs and finish with one practical takeaway."
+            hidden
+            disabled
+          ></textarea>
         </label>
         <label class="checkbox-row"><input name="autoSubmit" type="checkbox" /> Auto-submit on provider page</label>
         <label class="checkbox-row"><input name="includeMetadata" type="checkbox" /> Include video metadata in prompt</label>
+        <fieldset class="provider-picker">
+          <legend>Providers in hold menu</legend>
+          <p class="field-help">Choose up to 3 providers to show when you hold the summarize button.</p>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="chatgpt" /> ChatGPT</label>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="gemini" /> Gemini</label>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="claude" /> Claude</label>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="deepseek" /> DeepSeek</label>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="grok" /> Grok</label>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="kimi" /> Kimi</label>
+          <label class="checkbox-row"><input name="menuProviders" type="checkbox" value="zai" /> Z.ai</label>
+        </fieldset>
+        <details class="feature-picker" data-advanced-features>
+          <summary class="feature-picker-summary">
+            <div class="feature-picker-summary-copy">
+              <span class="feature-picker-title">Advanced features</span>
+              <span class="feature-picker-summary-meta">Optional tools for power users</span>
+            </div>
+            <span class="feature-picker-chevron" aria-hidden="true">
+              <svg viewBox="0 0 12 8" focusable="false" aria-hidden="true">
+                <path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </summary>
+          <div class="feature-picker-body">
+            <div class="settings-row" data-export-tools-group>
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="enableExportCopyTools">Export / copy tools</label>
+                <p class="settings-row-description">Add quick actions to copy the prompt or transcript, or export them as Markdown or text.</p>
+              </div>
+              <label class="settings-switch" aria-label="Toggle export and copy tools">
+                <input id="enableExportCopyTools" name="enableExportCopyTools" type="checkbox" />
+                <span class="settings-switch-track"></span>
+              </label>
+            </div>
+            <div class="settings-row settings-row--nested" data-timestamp-option>
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="enableClickableTimestamps">Clickable timestamps</label>
+                <p class="settings-row-description">Ask for timestamps when useful and include linked timestamps in Markdown exports.</p>
+              </div>
+              <label class="settings-switch" aria-label="Toggle clickable timestamps">
+                <input id="enableClickableTimestamps" name="enableClickableTimestamps" type="checkbox" />
+                <span class="settings-switch-track"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="enableQuickPromptPresets">Quick prompt presets in hold menu</label>
+                <p class="settings-row-description">Mix provider targets with fast presets like Super concise, Concise, Bullets, and Detailed.</p>
+              </div>
+              <label class="settings-switch" aria-label="Toggle quick prompt presets">
+                <input id="enableQuickPromptPresets" name="enableQuickPromptPresets" type="checkbox" />
+                <span class="settings-switch-track"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="enableKeyboardShortcut">Keyboard shortcut</label>
+                <p class="settings-row-description">Enable the extension shortcut for the current YouTube tab from Chrome’s shortcuts page.</p>
+              </div>
+              <label class="settings-switch" aria-label="Toggle keyboard shortcut">
+                <input id="enableKeyboardShortcut" name="enableKeyboardShortcut" type="checkbox" />
+                <span class="settings-switch-track"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="enableCopyOnlyAction">Copy-only primary action</label>
+                <p class="settings-row-description">Short click copies the clean transcript instead of opening a provider.</p>
+              </div>
+              <label class="settings-switch" aria-label="Toggle copy-only primary action">
+                <input id="enableCopyOnlyAction" name="enableCopyOnlyAction" type="checkbox" />
+                <span class="settings-switch-track"></span>
+              </label>
+            </div>
+          </div>
+        </details>
         <label class="checkbox-row"><input name="reuseProviderTab" type="checkbox" /> Reuse existing provider tab when possible</label>
-        <label class="checkbox-row">
-          <input name="allowFallbackWithoutTranscript" type="checkbox" />
-          Allow context-only fallback when no transcript exists
-        </label>
         <button type="submit">Save settings</button>
         <p id="status" aria-live="polite"></p>
       </form>

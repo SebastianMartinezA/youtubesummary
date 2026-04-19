@@ -1,19 +1,19 @@
-# YouTube Summary Extension
+# Summary for Youtube
 
-Chrome Extension Manifest V3 that adds a hover-only `Summarize Video` control to YouTube watch pages, extracts the transcript when available, and sends a structured summary prompt to ChatGPT, Gemini, or Claude.
+Chrome Extension Manifest V3 that adds a hover-only `Summarize Video` control to YouTube watch pages, extracts the transcript when available, and sends a structured summary prompt to ChatGPT, Gemini, Claude, DeepSeek, Grok, Kimi, or Z.ai.
 
 ## Architecture
 
 ### Runtime
 
 - `src/content/youtube-content.ts`: bootstraps the YouTube watch-page controller, handles SPA rerenders, and forwards summarize actions to the background worker.
-- `src/content/youtube-controller.ts`: mounts the player overlay inside a `ShadowRoot`, keeps the button idempotent, checks transcript availability, and prepares the summarize payload.
+- `src/content/youtube-controller.ts`: mounts the player overlay inside a `ShadowRoot`, keeps the button idempotent, checks transcript availability, powers the provider/preset/tools hold menu, and prepares summarize or copy/export actions.
 - `src/background/index.ts`: stores recovery state, resolves provider targets, reuses tabs when configured, and retries prompt delivery until the provider content script is ready.
 - `src/content/provider-content.ts`: receives provider injection messages, applies adapter heuristics, submits when configured, and falls back to recovery storage/clipboard if injection fails.
 - `src/providers/*`: adapter contract and provider-specific heuristics for composer and submit detection.
 - `src/transcript/*`: transcript extraction using caption tracks first and DOM fallback second.
 - `src/prompt/builder.ts`: deterministic prompt generation based on transcript, metadata, style, and language settings.
-- `src/options/*`: extension options page for provider, auto-submit, transcript fallback, and prompt preferences.
+- `src/options/*`: extension options page for provider, prompt settings, theme, hold-menu configuration, and advanced opt-in features.
 
 ### Why this stays isolated
 
@@ -30,6 +30,11 @@ Chrome Extension Manifest V3 that adds a hover-only `Summarize Video` control to
 - `https://chatgpt.com/*`: injects the ChatGPT provider content script.
 - `https://gemini.google.com/*`: injects the Gemini provider content script.
 - `https://claude.ai/*`: injects the Claude provider content script.
+- `https://chat.deepseek.com/*`: injects the DeepSeek provider content script.
+- `https://grok.com/*`: injects the Grok provider content script.
+- `https://www.kimi.com/*`: injects the Kimi provider content script.
+- `https://chat.z.ai/*`: injects the Z.ai provider content script.
+- `commands`: exposes an optional keyboard shortcut for the primary summarize action when the user enables it in options.
 
 No remote code, telemetry, analytics, or external backend is used.
 
@@ -58,6 +63,20 @@ Current adapters:
 - ChatGPT
 - Gemini
 - Claude
+- DeepSeek
+- Grok
+- Kimi
+- Z.ai
+
+## Advanced Features
+
+All advanced features are opt-in and disabled by default:
+
+- `Clickable timestamps`: asks the prompt to cite timestamps when useful and includes linked timestamps in Markdown exports.
+- `Export / copy tools`: adds hold-menu tools to copy the prompt or transcript and export the transcript as Markdown or text.
+- `Quick prompt presets in hold menu`: mixes providers with fast summary presets such as `Super concise`, `Concise`, `Bullets`, and `Detailed`.
+- `Keyboard shortcut`: enables the Chrome command for the current YouTube watch page when configured in options.
+- `Copy-only primary action`: makes the short click copy the cleaned transcript instead of opening a provider tab.
 
 If adapter injection fails, the prompt is kept in recovery storage so the request can be recovered instead of silently disappearing.
 
@@ -66,12 +85,12 @@ If adapter injection fails, the prompt is kept in recovery storage so the reques
 ```text
 .
 ├── docs/
-├── manifest.json
 ├── playwright.config.ts
 ├── scripts/
 ├── src/
 │   ├── background/
 │   ├── content/
+│   ├── manifest.json
 │   ├── options/
 │   ├── prompt/
 │   ├── providers/
@@ -126,6 +145,18 @@ Unit and integration tests:
 npm run test
 ```
 
+Critical regression suite:
+
+```bash
+npm run test:regression
+```
+
+Regression verification before shipping:
+
+```bash
+npm run verify:regression
+```
+
 End-to-end tests:
 
 ```bash
@@ -138,6 +169,18 @@ Package the built extension:
 npm run package
 ```
 
+The packaged Chrome Web Store upload artifact is written to:
+
+```text
+artifacts/youtube-digest-extension.zip
+```
+
+Generate Chrome Web Store screenshots and promo tile:
+
+```bash
+npm run assets:webstore
+```
+
 ## Load As Unpacked Extension
 
 1. Run `npm run build`.
@@ -145,6 +188,20 @@ npm run package
 3. Enable `Developer mode`.
 4. Choose `Load unpacked`.
 5. Select the repo `dist/` directory.
+
+## GitHub And Chrome Web Store Prep
+
+This repo includes publication helpers:
+
+- GitHub Actions CI: [.github/workflows/ci.yml](.github/workflows/ci.yml)
+- Chrome Web Store listing copy: [docs/webstore/listing.md](docs/webstore/listing.md)
+- Release checklist: [docs/webstore/release-checklist.md](docs/webstore/release-checklist.md)
+- Privacy policy draft: [docs/webstore/privacy-policy.md](docs/webstore/privacy-policy.md)
+- GitHub Pages-ready privacy page: [docs/webstore/privacy.html](docs/webstore/privacy.html)
+- GitHub Pages-ready support page: [docs/webstore/support.html](docs/webstore/support.html)
+- Store assets generator: [tests/e2e/store-assets.spec.ts](tests/e2e/store-assets.spec.ts)
+
+Before public release, publish your final support/privacy URLs and confirm the repo license and public maintainer name match how you want to present the project.
 
 ## Playwright End-to-End Coverage
 
@@ -155,6 +212,23 @@ The E2E suite loads the unpacked extension into a persistent Chromium context an
 - YouTube SPA-like navigation
 - ChatGPT, Gemini, and Claude mock pages
 - provider failure and recovery flows
+
+The unit/integration suite also covers:
+
+- advanced feature defaults and settings persistence
+- prompt behavior for clickable timestamps
+- hold-menu provider filtering and mixed preset rendering
+- copy-only primary action
+- keyboard shortcut gating in the background worker
+
+The dedicated regression suite is intentionally smaller than `npm run test` and focuses on the flows that have broken in real usage:
+
+- manifest/source packaging invariants
+- settings persistence and options-page behavior
+- player button readiness and summarize failure feedback
+- background tab routing and provider delivery
+- transcript extraction normalization
+- prompt-builder invariants for summary styles
 
 Artifacts are retained on failure:
 

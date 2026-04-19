@@ -1,15 +1,19 @@
 {
-  "name": "youtube-summary-extension",
+  "name": "youtube-digest-extension",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node scripts/build.mjs --watch",
     "build": "node scripts/build.mjs",
+    "bench:perf": "node scripts/benchmark.mjs",
     "lint": "eslint . --ext .ts,.js,.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:regression": "vitest run tests/shared/manifest-location.test.ts tests/shared/storage.test.ts tests/shared/regression-suite.test.ts tests/options/options.test.ts tests/content/ui-styles.test.ts tests/content/youtube-controller.test.ts tests/background/worker.test.ts tests/transcript/extractor.test.ts tests/prompt/builder.test.ts",
     "test:e2e": "playwright test",
+    "verify:regression": "npm run test:regression && npm run typecheck && npm run build",
+    "assets:webstore": "npm run build && playwright test tests/e2e/store-assets.spec.ts",
     "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
@@ -23,6 +27,7 @@
     "jsdom": "^26.1.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.1"
+    "vitest": "^3.1.1",
+    "yazl": "^3.3.1"
   }
 }

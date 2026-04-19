@@ -1,15 +1,23 @@
-export type ProviderId = 'chatgpt' | 'claude' | 'gemini';
+export type ProviderId = 'chatgpt' | 'claude' | 'gemini' | 'deepseek' | 'grok' | 'kimi' | 'zai';
 export type SummaryProvider = ProviderId;
-export type SummaryStyle = 'concise' | 'detailed' | 'bullets';
+export type SummaryStyle = 'super_concise' | 'concise' | 'detailed' | 'bullets' | 'custom';
+export type OptionsTheme = 'system' | 'light' | 'dark';
 
 export interface ExtensionSettings {
   defaultProvider: ProviderId;
   autoSubmit: boolean;
   summaryStyle: SummaryStyle;
+  optionsTheme: OptionsTheme;
   includeMetadata: boolean;
   preferredLanguage: string;
+  customPromptInstructions: string;
+  menuProviders: ProviderId[];
   reuseProviderTab: boolean;
-  allowFallbackWithoutTranscript: boolean;
+  enableClickableTimestamps: boolean;
+  enableExportCopyTools: boolean;
+  enableQuickPromptPresets: boolean;
+  enableKeyboardShortcut: boolean;
+  enableCopyOnlyAction: boolean;
   devLogging: boolean;
 }
 

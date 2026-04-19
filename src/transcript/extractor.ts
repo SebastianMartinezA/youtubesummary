@@ -1,5 +1,6 @@
 import type {
   TranscriptExtractInput,
+  TranscriptFailureReason,
   TranscriptExtractionResult,
   TranscriptSegment
 } from './types';
@@ -15,8 +16,16 @@ interface TranscriptExtractorOptions {
   fetchTranscript?: TranscriptFetcher;
 }
 
+type CachedCaptionTranscript = {
+  segments: TranscriptSegment[];
+  reason: 'parse-failed' | 'transcript-empty' | 'fetch-failed';
+};
+
+export const MAX_CAPTION_CACHE_ENTRIES = 12;
+
 export class TranscriptExtractor {
   readonly #fetchTranscript: TranscriptFetcher;
+  readonly #captionCache = new Map<string, Promise<CachedCaptionTranscript>>();
 
   constructor(options: TranscriptExtractorOptions = {}) {
     this.#fetchTranscript =
@@ -31,24 +40,24 @@ export class TranscriptExtractor {
   }
 
   async extract(input: TranscriptExtractInput): Promise<TranscriptExtractionResult> {
-    const captionTrack = this.#findCaptionTrack(input.pageData);
+    const captionTrackResult = this.#findCaptionTrack(input.pageData);
+    const captionTrack = captionTrackResult.track;
+    let missingReason: TranscriptFailureReason = captionTrackResult.reason;
+
     if (captionTrack?.baseUrl) {
-      try {
-        const transcriptXml = await this.#fetchTranscript(captionTrack.baseUrl);
-        const segments = this.#parseCaptionXml(transcriptXml);
-        if (segments.length > 0) {
-          return {
-            status: 'success',
-            reason: null,
-            source: 'captions',
-            transcriptText: joinSegments(segments),
-            ...(captionTrack.languageCode ? { transcriptLanguage: captionTrack.languageCode } : {}),
-            segments
-          };
-        }
-      } catch {
-        // Fall through to visible transcript extraction if the remote captions fail.
+      const cachedTranscript = await this.#readCachedCaptionTranscript(captionTrack.baseUrl);
+      if (cachedTranscript.segments.length > 0) {
+        return {
+          status: 'success',
+          reason: null,
+          source: 'captions',
+          transcriptText: joinSegments(cachedTranscript.segments),
+          ...(captionTrack.languageCode ? { transcriptLanguage: captionTrack.languageCode } : {}),
+          segments: cachedTranscript.segments
+        };
       }
+
+      missingReason = cachedTranscript.reason;
     }
 
     const domSegments = this.#parseTranscriptDom(input.document);
@@ -65,7 +74,7 @@ export class TranscriptExtractor {
 
     return {
       status: 'missing',
-      reason: 'no-captions',
+      reason: missingReason,
       source: 'none',
       transcriptText: '',
       ...(captionTrack?.languageCode ? { transcriptLanguage: captionTrack.languageCode } : {}),
@@ -73,10 +82,16 @@ export class TranscriptExtractor {
     };
   }
 
-  #findCaptionTrack(pageData: unknown): CaptionTrack | null {
+  #findCaptionTrack(pageData: unknown): {
+    track: CaptionTrack | null;
+    reason: 'no-captions' | 'track-missing';
+  } {
     const captionTracks = findCaptionTracks(pageData);
     if (!captionTracks) {
-      return null;
+      return {
+        track: null,
+        reason: 'no-captions'
+      };
     }
 
     const prioritizedTracks = [...captionTracks].sort(compareCaptionTrackPriority);
@@ -84,19 +99,34 @@ export class TranscriptExtractor {
     for (const track of prioritizedTracks) {
       if (isRecord(track) && typeof track.baseUrl === 'string') {
         return {
-          baseUrl: track.baseUrl,
-          ...(typeof track.languageCode === 'string' ? { languageCode: track.languageCode } : {})
+          track: {
+            baseUrl: track.baseUrl,
+            ...(typeof track.languageCode === 'string' ? { languageCode: track.languageCode } : {})
+          },
+          reason: 'no-captions'
         };
       }
     }
 
-    return null;
+    return {
+      track: null,
+      reason: 'track-missing'
+    };
   }
 
-  #parseCaptionXml(transcriptXml: string): TranscriptSegment[] {
+  #parseCaptionXml(transcriptXml: string): {
+    segments: TranscriptSegment[];
+    reason: 'parse-failed' | 'transcript-empty';
+  } {
     const xml = new DOMParser().parseFromString(transcriptXml, 'text/xml');
+    if (xml.querySelector('parsererror')) {
+      return {
+        segments: [],
+        reason: 'parse-failed'
+      };
+    }
 
-    return Array.from(xml.querySelectorAll('text')).reduce<TranscriptSegment[]>((segments, node) => {
+    const segments = Array.from(xml.querySelectorAll('text')).reduce<TranscriptSegment[]>((segments, node) => {
         const text = normalizeText(node.textContent);
         if (!text) {
           return segments;
@@ -110,6 +140,36 @@ export class TranscriptExtractor {
 
         return segments;
       }, []);
+
+    return {
+      segments,
+      reason: 'transcript-empty'
+    };
+  }
+
+  #readCachedCaptionTranscript(baseUrl: string): Promise<CachedCaptionTranscript> {
+    const cached = this.#captionCache.get(baseUrl);
+    if (cached) {
+      this.#captionCache.delete(baseUrl);
+      this.#captionCache.set(baseUrl, cached);
+      return cached;
+    }
+
+    const pendingTranscript = this.#fetchTranscript(baseUrl)
+      .then((transcriptXml) => this.#parseCaptionXml(transcriptXml))
+      .catch(() => ({
+        segments: [],
+        reason: 'fetch-failed' as const
+      }));
+
+    if (this.#captionCache.size >= MAX_CAPTION_CACHE_ENTRIES) {
+      const oldestKey = this.#captionCache.keys().next().value;
+      if (oldestKey) {
+        this.#captionCache.delete(oldestKey);
+      }
+    }
+    this.#captionCache.set(baseUrl, pendingTranscript);
+    return pendingTranscript;
   }
 
   #parseTranscriptDom(document: Document): TranscriptSegment[] {
