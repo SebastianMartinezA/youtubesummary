@@ -23,5 +23,5 @@
       "@content/*": ["src/content/*"]
     }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "playwright.config.ts", "scripts/**/*.mjs"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "playwright.config.ts", "scripts/**/*.ts", "scripts/**/*.mjs"]
 }

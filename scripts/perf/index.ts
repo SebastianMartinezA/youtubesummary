@@ -407,10 +407,14 @@ function setGlobalValue(key: string, value: unknown) {
   });
 }
 
-function median(values: number[]) {
+function median(values: number[]): number {
+  if (values.length === 0) {
+    throw new Error('Expected at least one sample to compute median.');
+  }
+
   const sorted = [...values].sort((left, right) => left - right);
   const midpoint = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0
-    ? (sorted[midpoint - 1] + sorted[midpoint]) / 2
-    : sorted[midpoint];
+    ? (sorted[midpoint - 1]! + sorted[midpoint]!) / 2
+    : sorted[midpoint]!;
 }
