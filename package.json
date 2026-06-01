@@ -18,7 +18,7 @@
     "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.53.0",
+    "@playwright/test": "^1.60.0",
     "@types/chrome": "^0.0.327",
     "@types/jsdom": "^28.0.1",
     "@types/node": "^24.0.0",
