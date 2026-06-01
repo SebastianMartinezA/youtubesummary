@@ -23,7 +23,7 @@
     "@types/jsdom": "^28.0.1",
     "@types/node": "^24.0.0",
     "@typescript-eslint/eslint-plugin": "^8.30.0",
-    "@typescript-eslint/parser": "^8.30.0",
+    "@typescript-eslint/parser": "^8.60.1",
     "esbuild": "^0.25.2",
     "eslint": "^9.24.0",
     "jsdom": "^26.1.0",
