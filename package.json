@@ -21,7 +21,7 @@
     "@playwright/test": "^1.53.0",
     "@types/chrome": "^0.1.42",
     "@types/jsdom": "^28.0.1",
-    "@types/node": "^24.0.0",
+    "@types/node": "^25.9.1",
     "@typescript-eslint/eslint-plugin": "^8.30.0",
     "@typescript-eslint/parser": "^8.30.0",
     "esbuild": "^0.25.2",
