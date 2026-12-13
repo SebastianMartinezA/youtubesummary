@@ -40,11 +40,16 @@ export class TranscriptExtractor {
   }
 
   async extract(input: TranscriptExtractInput): Promise<TranscriptExtractionResult> {
-    const captionTrackResult = this.#findCaptionTrack(input.pageData);
+    const captionTrackResult = this.#findCaptionTrack(input.pageData, readVideoIdFromUrl(input.url));
     const captionTrack = captionTrackResult.track;
     let missingReason: TranscriptFailureReason = captionTrackResult.reason;
 
-    if (captionTrack?.baseUrl) {
+    // exp=xpe marks caption URLs that only answer with a botguard PO token, which
+    // a content script cannot mint: fetching those burns a round trip and comes
+    // back as HTTP 200 with an empty body, so report the real reason instead.
+    if (captionTrack?.baseUrl && isProofOfOriginGated(captionTrack.baseUrl)) {
+      missingReason = 'pot-required';
+    } else if (captionTrack?.baseUrl) {
       const cachedTranscript = await this.#readCachedCaptionTranscript(captionTrack.baseUrl);
       if (cachedTranscript.segments.length > 0) {
         return {
@@ -82,10 +87,19 @@ export class TranscriptExtractor {
     };
   }
 
-  #findCaptionTrack(pageData: unknown): {
+  #findCaptionTrack(
+    pageData: unknown,
+    currentVideoId: string | null
+  ): {
     track: CaptionTrack | null;
     reason: 'no-captions' | 'track-missing';
   } {
+    // YouTube writes ytInitialPlayerResponse once per hard load; after an
+    // in-page navigation it still describes the previous video.
+    if (currentVideoId && declaresOtherVideo(pageData, currentVideoId)) {
+      return { track: null, reason: 'track-missing' };
+    }
+
     const captionTracks = findCaptionTracks(pageData);
     if (!captionTracks) {
       return {
@@ -276,6 +290,36 @@ function findCaptionTracksRecursive(
   }
 
   return null;
+}
+
+function readVideoIdFromUrl(url: string | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+
+  try {
+    return new URL(url, 'https://www.youtube.com').searchParams.get('v');
+  } catch {
+    return null;
+  }
+}
+
+function declaresOtherVideo(pageData: unknown, currentVideoId: string): boolean {
+  if (!isRecord(pageData)) {
+    return false;
+  }
+
+  const videoDetails = pageData.videoDetails;
+  if (!isRecord(videoDetails)) {
+    return false;
+  }
+
+  const declaredVideoId = videoDetails.videoId;
+  return typeof declaredVideoId === 'string' && declaredVideoId.length > 0 && declaredVideoId !== currentVideoId;
+}
+
+function isProofOfOriginGated(baseUrl: string): boolean {
+  return /(?:^|[?&])exp=xpe(?:&|$)/.test(baseUrl);
 }
 
 function compareCaptionTrackPriority(left: unknown, right: unknown): number {

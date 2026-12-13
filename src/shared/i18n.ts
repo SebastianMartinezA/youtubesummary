@@ -22,6 +22,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'No transcript or captions are available for this video',
       'track-missing': 'A transcript track exists, but YouTube did not expose a usable caption URL',
       'fetch-failed': 'The transcript exists, but it could not be loaded from YouTube',
+      'pot-required': 'YouTube now requires a signed token for this caption track, and the transcript panel has no copy for it',
       'parse-failed': 'The transcript response was malformed and could not be read',
       'transcript-empty': 'The transcript was returned empty or unreadable'
     }
@@ -37,6 +38,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'Este video no tiene subtítulos o transcripción disponibles',
       'track-missing': 'Existe una pista de transcripción, pero YouTube no expuso una URL utilizable',
       'fetch-failed': 'La transcripción existe, pero no se pudo cargar desde YouTube',
+      'pot-required': 'YouTube ahora exige un token firmado para estos subtítulos, y el panel de transcripción no tiene copia',
       'parse-failed': 'La respuesta de la transcripción vino malformada y no se pudo leer',
       'transcript-empty': 'La transcripción llegó vacía o ilegible'
     }
@@ -52,6 +54,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'Não há transcrição ou legendas disponíveis para este vídeo',
       'track-missing': 'Existe uma faixa de transcrição, mas o YouTube não expôs uma URL utilizável',
       'fetch-failed': 'A transcrição existe, mas não pôde ser carregada do YouTube',
+      'pot-required': 'O YouTube agora exige um token assinado para esta legenda, e o painel de transcrição não tem cópia',
       'parse-failed': 'A resposta da transcrição veio malformada e não pôde ser lida',
       'transcript-empty': 'A transcrição retornou vazia ou ilegível'
     }
@@ -67,6 +70,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'Aucune transcription ou legende n’est disponible pour cette video',
       'track-missing': 'Une piste de transcription existe, mais YouTube n’a pas fourni d’URL exploitable',
       'fetch-failed': 'La transcription existe, mais elle n’a pas pu etre chargee depuis YouTube',
+      'pot-required': 'YouTube exige desormais un jeton signe pour cette piste, et le panneau de transcription n’en a pas de copie',
       'parse-failed': 'La reponse de transcription etait invalide et n’a pas pu etre lue',
       'transcript-empty': 'La transcription etait vide ou illisible'
     }
@@ -82,6 +86,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'Fur dieses Video sind keine Untertitel oder Transkripte verfugbar',
       'track-missing': 'Es gibt eine Transkriptspur, aber YouTube hat keine nutzbare URL geliefert',
       'fetch-failed': 'Das Transkript existiert, konnte aber nicht von YouTube geladen werden',
+      'pot-required': 'YouTube verlangt für diese Spur jetzt ein signiertes Token, und das Transkript-Panel hat keine Kopie davon',
       'parse-failed': 'Die Transkriptantwort war fehlerhaft und konnte nicht gelesen werden',
       'transcript-empty': 'Das Transkript war leer oder unlesbar'
     }
@@ -97,6 +102,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'Per questo video non sono disponibili sottotitoli o trascrizione',
       'track-missing': 'Esiste una traccia di trascrizione, ma YouTube non ha fornito un URL utilizzabile',
       'fetch-failed': 'La trascrizione esiste, ma non e stato possibile caricarla da YouTube',
+      'pot-required': 'YouTube ora richiede un token firmato per questa traccia e il pannello della trascrizione non ne ha una copia',
       'parse-failed': 'La risposta della trascrizione era malformata e non e stata letta',
       'transcript-empty': 'La trascrizione era vuota o illeggibile'
     }
@@ -112,6 +118,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'Для этого видео нет доступных субтитров или транскрипта',
       'track-missing': 'Трек транскрипта существует, но YouTube не отдал пригодный URL',
       'fetch-failed': 'Транскрипт существует, но его не удалось загрузить с YouTube',
+      'pot-required': 'YouTube теперь требует подписанный токен для этой дорожки, а в панели расшифровки копии нет',
       'parse-failed': 'Ответ с транскриптом был поврежден и не удалось его прочитать',
       'transcript-empty': 'Транскрипт оказался пустым или нечитаемым'
     }
@@ -127,6 +134,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': 'この動画では字幕または文字起こしを利用できません',
       'track-missing': '文字起こしトラックはありますが、YouTubeが利用可能なURLを公開していません',
       'fetch-failed': '文字起こしは存在しますが、YouTubeから読み込めませんでした',
+      'pot-required': 'YouTube がこのトラックに署名付きトークンを要求するようになり、文字起こしパネルにコピーがありません',
       'parse-failed': '文字起こしの応答が壊れていて読み取れませんでした',
       'transcript-empty': '文字起こしが空か判読不能でした'
     }
@@ -142,6 +150,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': '이 동영상에는 자막이나 대본이 없습니다',
       'track-missing': '대본 트랙은 있지만 YouTube가 사용 가능한 URL을 제공하지 않았습니다',
       'fetch-failed': '대본은 존재하지만 YouTube에서 불러오지 못했습니다',
+      'pot-required': 'YouTube가 이 트랙에 서명된 토큰을 요구하며, 스크립트 패널에는 사본이 없습니다',
       'parse-failed': '대본 응답이 손상되어 읽을 수 없었습니다',
       'transcript-empty': '대본이 비어 있거나 읽을 수 없었습니다'
     }
@@ -157,6 +166,7 @@ const STRINGS: Record<string, SummaryUiStrings> = {
       'no-captions': '此视频没有可用的字幕或文字稿',
       'track-missing': '存在文字稿轨道，但 YouTube 没有提供可用链接',
       'fetch-failed': '文字稿存在，但无法从 YouTube 加载',
+      'pot-required': 'YouTube 现在要求该字幕轨提供签名令牌，而转录面板中没有可用副本',
       'parse-failed': '文字稿响应格式损坏，无法读取',
       'transcript-empty': '文字稿为空或无法识别'
     }

@@ -278,6 +278,73 @@ describe('TranscriptExtractor', () => {
     expect(result.reason).toBe('parse-failed');
   });
 
+  it('skips caption URLs that are gated behind a proof-of-origin token', async () => {
+    let fetchCalls = 0;
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => {
+        fetchCalls += 1;
+        return '';
+      }
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://www.youtube.com/api/timedtext?v=gated&exp=xpe&caps=asr',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=gated'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('pot-required');
+    expect(fetchCalls).toBe(0);
+  });
+
+  it('ignores caption tracks that belong to the previous video after an in-page navigation', async () => {
+    let fetchCalls = 0;
+    const extractor = new TranscriptExtractor({
+      fetchTranscript: async () => {
+        fetchCalls += 1;
+        return captionXml;
+      }
+    });
+
+    const result = await extractor.extract({
+      pageData: {
+        videoDetails: { videoId: 'previous' },
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: [
+              {
+                baseUrl: 'https://captions.example/previous-track',
+                languageCode: 'en'
+              }
+            ]
+          }
+        }
+      },
+      document: new DOMParser().parseFromString('<html></html>', 'text/html'),
+      title: 'Fixture title',
+      channelName: 'Fixture channel',
+      url: 'https://www.youtube.com/watch?v=current'
+    });
+
+    expect(result.status).toBe('missing');
+    expect(result.reason).toBe('track-missing');
+    expect(fetchCalls).toBe(0);
+  });
+
   it('caches caption fetches for the same transcript track URL', async () => {
     let fetchCalls = 0;
     const extractor = new TranscriptExtractor({

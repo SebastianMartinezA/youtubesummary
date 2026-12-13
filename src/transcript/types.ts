@@ -16,6 +16,7 @@ export interface TranscriptExtractInput {
 export type TranscriptFailureReason =
   | 'no-captions'
   | 'track-missing'
+  | 'pot-required'
   | 'fetch-failed'
   | 'parse-failed'
   | 'transcript-empty';
