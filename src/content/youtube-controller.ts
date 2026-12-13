@@ -30,7 +30,10 @@ interface YouTubePageControllerOptions {
   transcriptExtractor: TranscriptExtractorLike;
   onSummarize(payload: SummarizePayload): Promise<void>;
   settings: Partial<ControllerSettings>;
-  readTranscriptFromBridge?: (document: Document) => Promise<BridgedTranscript>;
+  readTranscriptFromBridge?: (
+    document: Document,
+    options?: { language?: string }
+  ) => Promise<BridgedTranscript>;
 }
 
 interface SyncOptions {
@@ -72,7 +75,10 @@ export class YouTubePageController {
   private readonly window: Window;
   private readonly transcriptExtractor: TranscriptExtractorLike;
   private readonly onSummarize: (payload: SummarizePayload) => Promise<void>;
-  private readonly readTranscriptFromBridge: (document: Document) => Promise<BridgedTranscript>;
+  private readonly readTranscriptFromBridge: (
+    document: Document,
+    options?: { language?: string }
+  ) => Promise<BridgedTranscript>;
   private settings: ControllerSettings;
   private lastTranscriptResult: TranscriptExtractionResult | null = null;
   private transcriptRetryTimer: number | null = null;
@@ -718,12 +724,9 @@ export class YouTubePageController {
       url: this.window.location.href
     });
 
-    if (!hasTranscriptSignals(pageData)) {
-      this.cachedTranscriptResult = await extractPromise;
-      return this.cachedTranscriptResult;
-    }
-
-    const bridgePromise = this.readTranscriptFromBridge(this.document);
+    const bridgePromise = this.readTranscriptFromBridge(this.document, {
+      language: this.settings.preferredLanguage
+    });
     const fastSuccess = await Promise.race([
       bridgePromise.then((bridgeTranscript) =>
         bridgeTranscript && bridgeTranscript.segments.length > 0
@@ -1152,6 +1155,7 @@ async function readPlayerResponseFromPageBridge(document: Document): Promise<unk
 
 type BridgedTranscript = {
   transcriptText: string;
+  source?: 'dom' | 'panel' | undefined;
   segments: Array<{
     text: string;
     startMs?: number | undefined;
@@ -1259,7 +1263,10 @@ function parseTimestampTextToMs(value: string | undefined) {
   return totalSeconds * 1000;
 }
 
-async function readTranscriptFromPageBridge(document: Document): Promise<BridgedTranscript> {
+async function readTranscriptFromPageBridge(
+  document: Document,
+  options: { language?: string } = {}
+): Promise<BridgedTranscript> {
   if (!canUseExtensionRuntime()) {
     return null;
   }
@@ -1300,7 +1307,7 @@ async function readTranscriptFromPageBridge(document: Document): Promise<Bridged
     document.addEventListener(responseEventName, onResponse as EventListener);
     document.dispatchEvent(
       new CustomEvent(requestEventName, {
-        detail: { requestId }
+        detail: { requestId, language: options.language ?? '' }
       })
     );
   });

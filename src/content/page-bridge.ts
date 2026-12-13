@@ -1,3 +1,10 @@
+import {
+  buildTranscriptPanelRequest,
+  collectPanelSegments,
+  resolvePanelLanguage,
+  type PanelClientContext
+} from '@transcript/get-panel';
+
 export {};
 
 const REQUEST_EVENT = 'yt-summary:page-data-request';
@@ -10,8 +17,8 @@ declare global {
     ytInitialPlayerResponse?: unknown;
     __INITIAL_PLAYER_RESPONSE__?: unknown;
     ytInitialData?: unknown;
-    yt?: {
-      config_?: Record<string, unknown>;
+    ytcfg?: {
+      get?: (key: string) => unknown;
     };
   }
 }
@@ -35,10 +42,12 @@ document.addEventListener(REQUEST_EVENT, (event) => {
 });
 
 document.addEventListener(TRANSCRIPT_REQUEST_EVENT, (event) => {
-  const customEvent = event as CustomEvent<{ requestId?: string }>;
-  const videoKey = getCurrentVideoKey();
-  if (videoKey !== transcriptCache.videoKey) {
-    transcriptCache.videoKey = videoKey;
+  const customEvent = event as CustomEvent<{ requestId?: string; language?: string }>;
+  const videoId = getCurrentVideoId();
+  const language = typeof customEvent.detail?.language === 'string' ? customEvent.detail.language : '';
+  const cacheKey = `${videoId ?? 'unknown'}|${language}`;
+  if (cacheKey !== transcriptCache.cacheKey) {
+    transcriptCache.cacheKey = cacheKey;
     transcriptCache.successfulPayload = null;
     transcriptCache.pendingPayload = null;
   }
@@ -47,7 +56,7 @@ document.addEventListener(TRANSCRIPT_REQUEST_EVENT, (event) => {
     transcriptCache.successfulPayload !== null
       ? Promise.resolve(transcriptCache.successfulPayload)
       : transcriptCache.pendingPayload ??
-        (transcriptCache.pendingPayload = readTranscriptFromPage()
+        (transcriptCache.pendingPayload = readTranscriptFromPage(language)
           .then((payload) => {
             if (payload && payload.segments.length > 0) {
               transcriptCache.successfulPayload = payload;
@@ -82,80 +91,102 @@ document.addEventListener(TRANSCRIPT_REQUEST_EVENT, (event) => {
 });
 
 const transcriptCache: {
-  videoKey: string;
+  cacheKey: string;
   successfulPayload: Awaited<ReturnType<typeof readTranscriptFromPage>> | null;
   pendingPayload: Promise<Awaited<ReturnType<typeof readTranscriptFromPage>>> | null;
 } = {
-  videoKey: '',
+  cacheKey: '',
   successfulPayload: null,
   pendingPayload: null
 };
 
-async function readTranscriptFromPage() {
+async function readTranscriptFromPage(language: string) {
   const existingSegments = readTranscriptSegmentsFromDom(document);
   if (existingSegments.length > 0) {
     return {
       transcriptText: existingSegments.map((segment) => segment.text).join(' '),
-      segments: existingSegments
+      segments: existingSegments,
+      source: 'dom' as const
     };
   }
 
-  const params = findTranscriptParams(window.ytInitialData);
-  const app = document.querySelector('ytd-app') as { resolveCommand?: (command: unknown) => void } | null;
-  if (!params || typeof app?.resolveCommand !== 'function') {
+  const videoId = getCurrentVideoId();
+  if (!videoId) {
     return null;
   }
 
-  app.resolveCommand({
-    getTranscriptEndpoint: {
-      params
-    }
-  });
-
-  const loadedSegments = await waitForTranscriptSegments(document, 3200);
-  if (loadedSegments.length === 0) {
+  const panelSegments = await readTranscriptFromPanel(videoId, language);
+  if (panelSegments.length === 0) {
     return null;
   }
 
   return {
-    transcriptText: loadedSegments.map((segment) => segment.text).join(' '),
-    segments: loadedSegments
+    transcriptText: panelSegments.map((segment) => segment.text).join(' '),
+    segments: panelSegments,
+    source: 'panel' as const
   };
 }
 
-function findTranscriptParams(initialData: unknown): string | null {
-  const panels = (initialData as { engagementPanels?: unknown[] } | null)?.engagementPanels;
-  if (!Array.isArray(panels)) {
-    return null;
-  }
+async function readTranscriptFromPanel(videoId: string, language: string) {
+  try {
+    const context = readPanelClientContext(language);
+    const request = buildTranscriptPanelRequest(videoId, context);
+    const response = await fetch('/youtubei/v1/get_panel?prettyPrint=false', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(request)
+    });
 
-  for (const panel of panels) {
-    const renderer = (panel as {
-      engagementPanelSectionListRenderer?: {
-        targetId?: string;
-        content?: {
-          continuationItemRenderer?: {
-            continuationEndpoint?: {
-              getTranscriptEndpoint?: {
-                params?: string;
-              };
-            };
-          };
-        };
-      };
-    }).engagementPanelSectionListRenderer;
-
-    if (renderer?.targetId !== 'engagement-panel-searchable-transcript') {
-      continue;
+    if (!response.ok) {
+      return [];
     }
 
-    const params = renderer.content?.continuationItemRenderer?.continuationEndpoint?.getTranscriptEndpoint?.params;
-    if (typeof params === 'string' && params) {
-      return params;
-    }
+    return collectPanelSegments(await response.json());
+  } catch {
+    return [];
+  }
+}
+
+function readPanelClientContext(language: string): PanelClientContext {
+  const config = window.ytcfg;
+  const readConfig = (key: string) => {
+    const value = config?.get?.(key);
+    return typeof value === 'string' ? value : '';
+  };
+  const userAgent = navigator.userAgent;
+
+  return {
+    clientVersion: readConfig('INNERTUBE_CLIENT_VERSION'),
+    hl: resolvePanelLanguage(language) || readConfig('HL') || navigator.language || 'en',
+    gl: readConfig('GL'),
+    visitorData: readConfig('VISITOR_DATA'),
+    userAgent,
+    osName: detectOsName(userAgent),
+    platform: /Android|iPhone|iPad|Mobile/iu.test(userAgent) ? 'MOBILE' : 'DESKTOP'
+  };
+}
+
+function detectOsName(userAgent: string) {
+  if (/Windows/iu.test(userAgent)) {
+    return 'Windows';
   }
 
-  return null;
+  if (/Android/iu.test(userAgent)) {
+    return 'Android';
+  }
+
+  if (/iPhone|iPad|iPod/iu.test(userAgent)) {
+    return 'iOS';
+  }
+
+  if (/Mac OS X|Macintosh/iu.test(userAgent)) {
+    return 'Macintosh';
+  }
+
+  return 'Linux';
 }
 
 function readTranscriptSegmentsFromDom(documentRef: Document) {
@@ -186,21 +217,6 @@ function readTranscriptSegmentsFromDom(documentRef: Document) {
   }, []);
 }
 
-async function waitForTranscriptSegments(documentRef: Document, timeoutMs: number) {
-  const startedAt = Date.now();
-
-  while (Date.now() - startedAt < timeoutMs) {
-    const segments = readTranscriptSegmentsFromDom(documentRef);
-    if (segments.length > 0) {
-      return segments;
-    }
-
-    await new Promise((resolve) => window.setTimeout(resolve, 120));
-  }
-
-  return [];
-}
-
 function normalizeText(value: string | null | undefined) {
   return value?.replace(/\s+/g, ' ').trim() ?? '';
 }
@@ -214,8 +230,7 @@ function parsePositiveInteger(value: string | null | undefined) {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
-function getCurrentVideoKey() {
+function getCurrentVideoId() {
   const url = new URL(window.location.href);
-  const videoId = url.searchParams.get('v');
-  return videoId ? `${url.pathname}?v=${videoId}` : window.location.href;
+  return url.searchParams.get('v');
 }
